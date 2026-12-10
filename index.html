@@ -40,15 +40,7 @@
                 </div>
                 <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm shadow-md transition">Sign In</button>
                 
-                <div class="relative flex py-2 items-center">
-                    <div class="flex-grow border-t border-gray-200"></div>
-                    <span class="flex-shrink mx-4 text-xs text-gray-400">or</span>
-                    <div class="flex-grow border-t border-gray-200"></div>
-                </div>
-
-                <button type="button" onclick="quickDemoLogin()" class="w-full py-3 bg-emerald-50 text-emerald-700 font-semibold rounded-xl text-xs border border-emerald-200 transition flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-bolt"></i> Quick Demo Login
-                </button>
+                <div id="auth-status-msg" class="text-xs text-center text-rose-600 font-medium hidden"></div>
             </form>
 
             <form id="signup-form" onsubmit="handleAuth(event, 'signup')" class="space-y-4 hidden">
@@ -77,7 +69,7 @@
                 <div id="user-avatar" class="w-10 h-10 bg-indigo-600 text-white font-bold rounded-full flex items-center justify-center text-sm shadow">RS</div>
                 <div>
                     <h2 id="user-display-name" class="text-sm font-bold text-gray-800 leading-tight">User</h2>
-                    <span class="text-[11px] text-gray-500">Real-Time Financial Dashboard</span>
+                    <span id="sync-status" class="text-[11px] text-emerald-600 font-medium">● Supabase Synced</span>
                 </div>
             </div>
             <button onclick="logout()" class="w-9 h-9 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center text-sm hover:bg-rose-100 transition" title="Logout">
@@ -471,25 +463,39 @@
         </div>
     </div>
 
-    <!-- COMPLETE ACCOUNTING & DATA LOGIC -->
-    <script>
+    <!-- SUPABASE ACCOUNTING & DATA LOGIC -->
+    <script type="module">
+        import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+        // Replace with your Supabase Project URL and Publishable/Anon Key
+        const SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
+        const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+
+        const isConfigured = !SUPABASE_URL.includes('YOUR_PROJECT_REF') && !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
+        const supabase = isConfigured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
         let currentUser = null;
         let userData = { transactions: [], investments: [], loans: [], cards: [], udhar: [] };
         let catChart = null;
         let incExpChart = null;
 
-        window.onload = function() {
-            let activeUser = localStorage.getItem('active_user');
-            if (activeUser) {
-                try {
-                    currentUser = JSON.parse(activeUser);
-                    loadUserData();
-                    showDashboard();
-                } catch(e) { logout(); }
-            }
-        };
+        function setAuthMsg(msg, isError = true) {
+            const el = document.getElementById('auth-status-msg');
+            if (!el) return;
+            el.textContent = msg;
+            el.className = `text-xs text-center font-medium ${isError ? 'text-rose-600' : 'text-emerald-600'}`;
+            el.classList.remove('hidden');
+        }
 
-        function switchAuthTab(tab) {
+        function setSyncStatus(text, ok = true) {
+            const el = document.getElementById('sync-status');
+            if (!el) return;
+            el.textContent = text;
+            el.className = `text-[11px] font-medium ${ok ? 'text-emerald-600' : 'text-amber-600'}`;
+        }
+
+        window.switchAuthTab = function(tab) {
+            document.getElementById('auth-status-msg')?.classList.add('hidden');
             if (tab === 'login') {
                 document.getElementById('login-form').classList.remove('hidden');
                 document.getElementById('signup-form').classList.add('hidden');
@@ -501,123 +507,226 @@
                 document.getElementById('tab-signup').className = 'flex-1 pb-3 text-center font-semibold text-sm border-b-2 border-indigo-600 text-indigo-600';
                 document.getElementById('tab-login').className = 'flex-1 pb-3 text-center font-semibold text-sm border-b-2 border-transparent text-gray-400';
             }
-        }
+        };
 
-        function handleAuth(e, type) {
+        window.handleAuth = async function(e, type) {
             e.preventDefault();
-            let users = JSON.parse(localStorage.getItem('app_users')) || [];
-
-            if (type === 'signup') {
-                const name = document.getElementById('signup-name').value;
-                const email = document.getElementById('signup-email').value.toLowerCase();
-                const password = document.getElementById('signup-password').value;
-
-                if (users.find(u => u.email === email)) {
-                    alert('User already exists!');
-                    return;
-                }
-                const newUser = { name, email, password };
-                users.push(newUser);
-                localStorage.setItem('app_users', JSON.stringify(users));
-                currentUser = { name, email };
-            } else {
-                const email = document.getElementById('login-email').value.toLowerCase();
-                const password = document.getElementById('login-password').value;
-                const user = users.find(u => u.email === email && u.password === password);
-                if (!user && email !== 'demo@app.com') {
-                    alert('Invalid credentials!');
-                    return;
-                }
-                currentUser = user || { name: 'Demo User', email: 'demo@app.com' };
+            if (!isConfigured || !supabase) {
+                setAuthMsg('Please set SUPABASE_URL and SUPABASE_ANON_KEY in the code first.');
+                return;
             }
-
-            localStorage.setItem('active_user', JSON.stringify(currentUser));
-            loadUserData();
-            showDashboard();
-        }
-
-        function quickDemoLogin() {
-            currentUser = { name: 'Rahul Sharma', email: 'demo@app.com' };
-            localStorage.setItem('active_user', JSON.stringify(currentUser));
-            
-            let dataKey = 'user_data_' + currentUser.email;
-            if (!localStorage.getItem(dataKey)) {
-                localStorage.setItem(dataKey, JSON.stringify({
-                    transactions: [
-                        { id: 1, type: 'income', category: 'Salary', title: 'Monthly Salary', amount: 65000, source: 'Salary / Bank Account', date: '25 Oct' },
-                        { id: 2, type: 'expense', category: 'Food', title: 'Groceries', amount: 3500, source: 'Cash', date: '26 Oct' },
-                        { id: 3, type: 'expense', category: 'Udhar', title: 'Udhar Given to Vikas (Trip Share)', amount: 2000, source: 'Cash', date: '27 Oct' }
-                    ],
-                    investments: [
-                        { id: 401, type: 'sip', name: 'Nippon Small Cap Fund', invested: 30000, current: 38500 },
-                        { id: 402, type: 'lic', name: 'LIC Jeevan Labh Policy', invested: 45000, current: 45000 }
-                    ],
-                    loans: [
-                        { id: 301, name: 'HDFC Car Loan', total: 400000, remaining: 250000, emi: 9500 }
-                    ],
-                    cards: [
-                        { id: 101, name: 'HDFC Regalia', limit: 100000, used: 12000, stmtDay: 15, dueDay: 5 }
-                    ],
-                    udhar: [
-                        { id: 201, type: 'given', person: 'Vikas', amount: 2000, note: 'Trip Share', status: 'due', source: 'Cash' },
-                        { id: 202, type: 'taken', person: 'Ramesh Uncle', amount: 5000, note: 'Urgent Help', status: 'due', source: 'Salary / Bank Account' }
-                    ]
-                }));
+            try {
+                if (type === 'signup') {
+                    const name = document.getElementById('signup-name').value.trim();
+                    const email = document.getElementById('signup-email').value.trim().toLowerCase();
+                    const password = document.getElementById('signup-password').value;
+                    const { data, error } = await supabase.auth.signUp({
+                        email,
+                        password,
+                        options: { data: { full_name: name } }
+                    });
+                    if (error) throw error;
+                    if (!data.session) {
+                        setAuthMsg('Account created! Please check your email to confirm, then sign in.', false);
+                    }
+                } else {
+                    const email = document.getElementById('login-email').value.trim().toLowerCase();
+                    const password = document.getElementById('login-password').value;
+                    const { error } = await supabase.auth.signInWithPassword({ email, password });
+                    if (error) throw error;
+                }
+            } catch (err) {
+                setAuthMsg(err.message || 'Authentication failed.');
             }
-            loadUserData();
-            showDashboard();
-        }
+        };
 
-        function logout() {
+        window.logout = async function() {
+            if (supabase) await supabase.auth.signOut();
             currentUser = null;
-            localStorage.removeItem('active_user');
+            userData = { transactions: [], investments: [], loans: [], cards: [], udhar: [] };
             document.getElementById('auth-container').classList.remove('hidden');
             document.getElementById('app-container').classList.add('hidden');
+        };
+
+        async function initAuthListener() {
+            if (!isConfigured || !supabase) {
+                setAuthMsg('Configure SUPABASE_URL and SUPABASE_ANON_KEY to connect cloud database.');
+                return;
+            }
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session?.user) {
+                currentUser = session.user;
+                await loadUserDataFromSupabase();
+                showDashboard();
+            }
+            supabase.auth.onAuthStateChange(async (_event, sess) => {
+                if (sess?.user) {
+                    currentUser = sess.user;
+                    await loadUserDataFromSupabase();
+                    showDashboard();
+                } else {
+                    currentUser = null;
+                    document.getElementById('auth-container').classList.remove('hidden');
+                    document.getElementById('app-container').classList.add('hidden');
+                }
+            });
         }
 
-        function loadUserData() {
-            if (!currentUser) return;
-            let raw = localStorage.getItem('user_data_' + currentUser.email);
-            userData = raw ? JSON.parse(raw) : { transactions: [], investments: [], loans: [], cards: [], udhar: [] };
-            if (!userData.transactions) userData.transactions = [];
-            if (!userData.investments) userData.investments = [];
-            if (!userData.loans) userData.loans = [];
-            if (!userData.cards) userData.cards = [];
-            if (!userData.udhar) userData.udhar = [];
-        }
-
-        function saveUserData() {
-            if (!currentUser) return;
-            localStorage.setItem('user_data_' + currentUser.email, JSON.stringify(userData));
+        async function loadUserDataFromSupabase() {
+            if (!currentUser || !supabase) return;
+            setSyncStatus('↻ Syncing...', false);
+            const uid = currentUser.id;
+            const [txRes, invRes, loanRes, cardRes, udharRes] = await Promise.all([
+                supabase.from('fm_transactions').select('*').eq('user_id', uid).order('id', { ascending: false }),
+                supabase.from('fm_investments').select('*').eq('user_id', uid).order('id', { ascending: false }),
+                supabase.from('fm_loans').select('*').eq('user_id', uid).order('id', { ascending: false }),
+                supabase.from('fm_cards').select('*').eq('user_id', uid).order('id', { ascending: false }),
+                supabase.from('fm_udhar').select('*').eq('user_id', uid).order('id', { ascending: false })
+            ]);
+            if (txRes.error || invRes.error || loanRes.error || cardRes.error || udharRes.error) {
+                setSyncStatus('! Sync error', false);
+                console.error(txRes.error || invRes.error || loanRes.error || cardRes.error || udharRes.error);
+                return;
+            }
+            userData = {
+                transactions: (txRes.data || []).map(r => ({
+                    id: Number(r.id),
+                    type: r.type,
+                    category: r.category,
+                    title: r.title,
+                    amount: Number(r.amount || 0),
+                    source: r.source || 'Salary / Bank Account',
+                    date: r.tx_date || ''
+                })),
+                investments: (invRes.data || []).map(r => ({
+                    id: Number(r.id),
+                    type: r.type,
+                    name: r.name,
+                    invested: Number(r.invested || 0),
+                    current: Number(r.current_val || 0)
+                })),
+                loans: (loanRes.data || []).map(r => ({
+                    id: Number(r.id),
+                    name: r.name,
+                    total: Number(r.total || 0),
+                    remaining: Number(r.remaining || 0),
+                    emi: Number(r.emi || 0)
+                })),
+                cards: (cardRes.data || []).map(r => ({
+                    id: Number(r.id),
+                    name: r.name,
+                    limit: Number(r.credit_limit || 0),
+                    used: Number(r.used || 0),
+                    stmtDay: Number(r.stmt_day || 15),
+                    dueDay: Number(r.due_day || 5)
+                })),
+                udhar: (udharRes.data || []).map(r => ({
+                    id: Number(r.id),
+                    type: r.type,
+                    person: r.person,
+                    amount: Number(r.amount || 0),
+                    note: r.note || '',
+                    status: r.status || 'due',
+                    source: r.source || 'Salary / Bank Account'
+                }))
+            };
+            setSyncStatus('● Supabase Synced', true);
             renderAllViews();
+        }
+
+        async function upsertTransaction(tx) {
+            if (!currentUser || !supabase) return;
+            const { error } = await supabase.from('fm_transactions').upsert({
+                id: tx.id,
+                user_id: currentUser.id,
+                type: tx.type,
+                category: tx.category,
+                title: tx.title,
+                amount: tx.amount,
+                source: tx.source,
+                tx_date: tx.date
+            });
+            if (error) throw error;
+        }
+
+        async function upsertInvestment(inv) {
+            if (!currentUser || !supabase) return;
+            const { error } = await supabase.from('fm_investments').upsert({
+                id: inv.id,
+                user_id: currentUser.id,
+                type: inv.type,
+                name: inv.name,
+                invested: inv.invested,
+                current_val: inv.current
+            });
+            if (error) throw error;
+        }
+
+        async function upsertLoan(loan) {
+            if (!currentUser || !supabase) return;
+            const { error } = await supabase.from('fm_loans').upsert({
+                id: loan.id,
+                user_id: currentUser.id,
+                name: loan.name,
+                total: loan.total,
+                remaining: loan.remaining,
+                emi: loan.emi
+            });
+            if (error) throw error;
+        }
+
+        async function upsertCard(card) {
+            if (!currentUser || !supabase) return;
+            const { error } = await supabase.from('fm_cards').upsert({
+                id: card.id,
+                user_id: currentUser.id,
+                name: card.name,
+                credit_limit: card.limit,
+                used: card.used,
+                stmt_day: card.stmtDay,
+                due_day: card.dueDay
+            });
+            if (error) throw error;
+        }
+
+        async function upsertUdhar(u) {
+            if (!currentUser || !supabase) return;
+            const { error } = await supabase.from('fm_udhar').upsert({
+                id: u.id,
+                user_id: currentUser.id,
+                type: u.type,
+                person: u.person,
+                amount: u.amount,
+                note: u.note,
+                status: u.status,
+                source: u.source
+            });
+            if (error) throw error;
         }
 
         function showDashboard() {
             document.getElementById('auth-container').classList.add('hidden');
             document.getElementById('app-container').classList.remove('hidden');
-
-            document.getElementById('user-display-name').innerText = currentUser.name;
-            document.getElementById('user-avatar').innerText = (currentUser.name[0] || 'U').toUpperCase();
-
+            const displayName = currentUser?.user_metadata?.full_name || currentUser?.email?.split('@')[0] || 'User';
+            document.getElementById('user-display-name').innerText = displayName;
+            document.getElementById('user-avatar').innerText = (displayName[0] || 'U').toUpperCase();
             switchAppTab('transactions');
         }
 
-        function switchAppTab(tabName) {
+        window.switchAppTab = function(tabName) {
             ['transactions', 'investments', 'loans', 'cards', 'udhar', 'reports'].forEach(t => {
-                let view = document.getElementById('view-' + t);
-                let nav = document.getElementById('nav-' + t);
+                const view = document.getElementById('view-' + t);
+                const nav = document.getElementById('nav-' + t);
                 if (view) view.classList.add('hidden');
                 if (nav) nav.className = 'flex flex-col items-center text-gray-400 hover:text-indigo-600 text-[10px] font-medium';
             });
-
-            let activeView = document.getElementById('view-' + tabName);
-            let activeNav = document.getElementById('nav-' + tabName);
+            const activeView = document.getElementById('view-' + tabName);
+            const activeNav = document.getElementById('nav-' + tabName);
             if (activeView) activeView.classList.remove('hidden');
             if (activeNav) activeNav.className = 'flex flex-col items-center text-indigo-600 text-[10px] font-medium';
-
             renderAllViews();
             if (tabName === 'reports') renderReports();
-        }
+        };
 
         function renderAllViews() {
             renderTransactions();
@@ -627,13 +736,11 @@
             renderUdhar();
         }
 
-        // SOURCE & DESTINATION DYNAMIC DROPDOWN
-        function updateTxSourceOptions() {
+        window.updateTxSourceOptions = function() {
             const type = document.getElementById('tx-type').value;
             const label = document.getElementById('source-dest-label');
             const select = document.getElementById('tx-source');
             select.innerHTML = '';
-
             if (type === 'expense') {
                 label.innerText = 'Kahan se pay hua? (Payment Source)';
                 select.innerHTML = `
@@ -648,15 +755,13 @@
                     <option value="Cash">💶 Cash (Jeb) mein</option>
                 `;
             }
-        }
+        };
 
-        // DYNAMIC CATEGORY LINKING
-        function handleCategoryChange() {
+        window.handleCategoryChange = function() {
             const type = document.getElementById('tx-type').value;
             const category = document.getElementById('tx-category').value;
             const box = document.getElementById('linked-account-box');
             const select = document.getElementById('tx-linked-id');
-
             select.innerHTML = '';
 
             if (type === 'expense') {
@@ -693,70 +798,81 @@
                 }
             }
             box.classList.add('hidden');
-        }
+        };
 
-        function addTransaction(e) {
+        window.addTransaction = async function(e) {
             e.preventDefault();
-            const type = document.getElementById('tx-type').value;
-            const category = document.getElementById('tx-category').value;
-            const title = document.getElementById('tx-title').value.trim();
-            const amount = parseFloat(document.getElementById('tx-amount').value);
-            const source = document.getElementById('tx-source').value;
-            const linkedVal = document.getElementById('tx-linked-id').value;
+            try {
+                const type = document.getElementById('tx-type').value;
+                const category = document.getElementById('tx-category').value;
+                const title = document.getElementById('tx-title').value.trim();
+                const amount = parseFloat(document.getElementById('tx-amount').value);
+                const source = document.getElementById('tx-source').value;
+                const linkedVal = document.getElementById('tx-linked-id').value;
 
-            if (linkedVal && !document.getElementById('linked-account-box').classList.contains('hidden')) {
-                const [targetType, idStr] = linkedVal.split('_');
-                const targetId = parseInt(idStr);
-
-                if (targetType === 'loan' && type === 'expense') {
-                    let loan = userData.loans.find(l => l.id === targetId);
-                    if (loan) loan.remaining = Math.max(0, loan.remaining - amount);
-                } else if (targetType === 'card' && type === 'expense') {
-                    let card = userData.cards.find(c => c.id === targetId);
-                    if (card) card.used = Math.max(0, card.used - amount);
-                } else if (targetType === 'udhar') {
-                    let u = userData.udhar.find(x => x.id === targetId);
-                    if (u) {
-                        if (amount >= u.amount) u.status = 'settled';
-                        else u.amount -= amount;
+                if (linkedVal && !document.getElementById('linked-account-box').classList.contains('hidden')) {
+                    const [targetType, idStr] = linkedVal.split('_');
+                    const targetId = Number(idStr);
+                    if (targetType === 'loan' && type === 'expense') {
+                        const loan = userData.loans.find(l => l.id === targetId);
+                        if (loan) {
+                            loan.remaining = Math.max(0, loan.remaining - amount);
+                            await upsertLoan(loan);
+                        }
+                    } else if (targetType === 'card' && type === 'expense') {
+                        const card = userData.cards.find(c => c.id === targetId);
+                        if (card) {
+                            card.used = Math.max(0, card.used - amount);
+                            await upsertCard(card);
+                        }
+                    } else if (targetType === 'udhar') {
+                        const u = userData.udhar.find(x => x.id === targetId);
+                        if (u) {
+                            if (amount >= u.amount) u.status = 'settled';
+                            else u.amount -= amount;
+                            await upsertUdhar(u);
+                        }
                     }
                 }
+
+                const tx = {
+                    id: Date.now(),
+                    type,
+                    category,
+                    title,
+                    amount,
+                    source,
+                    date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+                };
+                userData.transactions.unshift(tx);
+                await upsertTransaction(tx);
+                renderAllViews();
+                e.target.reset();
+                updateTxSourceOptions();
+                document.getElementById('linked-account-box').classList.add('hidden');
+            } catch (err) {
+                alert(err.message || 'Failed to save transaction.');
             }
+        };
 
-            userData.transactions.unshift({
-                id: Date.now(),
-                type,
-                category,
-                title,
-                amount,
-                source,
-                date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-            });
-
-            saveUserData();
-            e.target.reset();
-            updateTxSourceOptions();
-            document.getElementById('linked-account-box').classList.add('hidden');
-        }
-
-        function deleteTransaction(id) {
+        window.deleteTransaction = async function(id) {
             userData.transactions = userData.transactions.filter(t => t.id !== id);
-            saveUserData();
-        }
+            renderAllViews();
+            if (currentUser && supabase) {
+                await supabase.from('fm_transactions').delete().eq('id', id).eq('user_id', currentUser.id);
+            }
+        };
 
         function renderTransactions() {
             let inc = 0, exp = 0;
             const listEl = document.getElementById('tx-list');
             listEl.innerHTML = '';
-
             if (!userData.transactions.length) {
                 listEl.innerHTML = '<p class="text-xs text-gray-400 text-center py-4">No transactions recorded.</p>';
             }
-
             userData.transactions.forEach(t => {
                 if (t.type === 'income') inc += t.amount;
                 if (t.type === 'expense') exp += t.amount;
-
                 const row = document.createElement('div');
                 row.className = 'flex justify-between items-center py-2';
                 row.innerHTML = `
@@ -766,7 +882,7 @@
                     </div>
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-bold ${t.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
-                            ${t.type === 'income' ? '+' : '-'}₹${t.amount.toLocaleString('en-IN')}
+                            ${t.type === 'income' ? '+' : '-'}₹${Number(t.amount).toLocaleString('en-IN')}
                         </span>
                         <button onclick="deleteTransaction(${t.id})" class="text-gray-300 hover:text-rose-500 text-xs"><i class="fa-solid fa-trash"></i></button>
                     </div>
@@ -774,11 +890,10 @@
                 listEl.appendChild(row);
             });
 
-            let totalLoansRemaining = userData.loans.reduce((sum, l) => sum + (l.remaining || 0), 0);
-            let cardUsed = userData.cards.reduce((sum, c) => sum + (c.used || 0), 0);
-            let netUdharTaken = userData.udhar.filter(u => u.type === 'taken' && u.status === 'due').reduce((acc, u) => acc + u.amount, 0);
-
-            let totalLiabilities = totalLoansRemaining + cardUsed + netUdharTaken;
+            const totalLoansRemaining = userData.loans.reduce((sum, l) => sum + (l.remaining || 0), 0);
+            const cardUsed = userData.cards.reduce((sum, c) => sum + (c.used || 0), 0);
+            const netUdharTaken = userData.udhar.filter(u => u.type === 'taken' && u.status === 'due').reduce((acc, u) => acc + u.amount, 0);
+            const totalLiabilities = totalLoansRemaining + cardUsed + netUdharTaken;
 
             document.getElementById('dash-income').innerText = '₹' + inc.toLocaleString('en-IN');
             document.getElementById('dash-expense').innerText = '₹' + exp.toLocaleString('en-IN');
@@ -787,59 +902,55 @@
             document.getElementById('tx-count').innerText = userData.transactions.length + ' items';
         }
 
-        // INVESTMENTS LOGIC WITH EXACT NAME DISPLAY ON HOME
-        function toggleInvestModal(show) { document.getElementById('invest-modal').classList.toggle('hidden', !show); }
-        
-        function saveInvestment(e) {
+        window.toggleInvestModal = function(show) { document.getElementById('invest-modal').classList.toggle('hidden', !show); };
+        window.saveInvestment = async function(e) {
             e.preventDefault();
-            const type = document.getElementById('inv-type').value;
-            const name = document.getElementById('inv-name').value.trim();
-            const invested = parseFloat(document.getElementById('inv-invested').value);
-            const source = document.getElementById('inv-source').value;
-            const invTypeTitle = type === 'sip' ? 'SIP / Mutual Fund' : (type === 'lic' ? 'LIC Policy' : 'Stocks');
+            try {
+                const type = document.getElementById('inv-type').value;
+                const name = document.getElementById('inv-name').value.trim();
+                const invested = parseFloat(document.getElementById('inv-invested').value);
+                const current = parseFloat(document.getElementById('inv-current').value);
+                const source = document.getElementById('inv-source').value;
+                const invTypeTitle = type === 'sip' ? 'SIP / Mutual Fund' : (type === 'lic' ? 'LIC Policy' : 'Stocks');
 
-            userData.investments.push({
-                id: Date.now(),
-                type: type,
-                name: name,
-                invested: invested,
-                current: parseFloat(document.getElementById('inv-current').value)
-            });
-
-            // Clear explicit description showing Investment Name & Type on Home Page
-            userData.transactions.unshift({
-                id: Date.now(),
-                type: 'expense',
-                category: 'Investment',
-                title: `Investment [${invTypeTitle}]: ${name}`,
-                amount: invested,
-                source: source,
-                date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-            });
-
-            saveUserData();
-            toggleInvestModal(false);
-            e.target.reset();
-        }
-
-        function deleteInvestment(id) { userData.investments = userData.investments.filter(i => i.id !== id); saveUserData(); }
-
+                const inv = { id: Date.now(), type, name, invested, current };
+                const tx = {
+                    id: Date.now() + 1,
+                    type: 'expense',
+                    category: 'Investment',
+                    title: `Investment [${invTypeTitle}]: ${name}`,
+                    amount: invested,
+                    source,
+                    date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+                };
+                userData.investments.unshift(inv);
+                userData.transactions.unshift(tx);
+                await Promise.all([upsertInvestment(inv), upsertTransaction(tx)]);
+                renderAllViews();
+                toggleInvestModal(false);
+                e.target.reset();
+            } catch (err) {
+                alert(err.message || 'Failed to save investment.');
+            }
+        };
+        window.deleteInvestment = async function(id) {
+            userData.investments = userData.investments.filter(i => i.id !== id);
+            renderAllViews();
+            if (currentUser && supabase) await supabase.from('fm_investments').delete().eq('id', id).eq('user_id', currentUser.id);
+        };
         function renderInvestments() {
             const container = document.getElementById('investments-container');
             container.innerHTML = '';
             let totalInv = 0, totalCur = 0;
-
             if (!userData.investments.length) {
                 container.innerHTML = '<p class="text-xs text-gray-400 text-center py-4">No investments added yet.</p>';
             }
-
             userData.investments.forEach(i => {
                 totalInv += i.invested;
                 totalCur += i.current;
-                let profitLoss = i.current - i.invested;
-                let plPercent = i.invested > 0 ? ((profitLoss / i.invested) * 100).toFixed(1) : 0;
-                let badgeText = i.type === 'sip' ? '📈 SIP / MF' : (i.type === 'lic' ? '🛡️ LIC / Insurance' : '📊 Stocks');
-
+                const profitLoss = i.current - i.invested;
+                const plPercent = i.invested > 0 ? ((profitLoss / i.invested) * 100).toFixed(1) : 0;
+                const badgeText = i.type === 'sip' ? '📈 SIP / MF' : (i.type === 'lic' ? '🛡️ LIC / Insurance' : '📊 Stocks');
                 const el = document.createElement('div');
                 el.className = 'bg-white rounded-2xl p-4 border border-gray-100 shadow-sm space-y-2';
                 el.innerHTML = `
@@ -851,145 +962,137 @@
                         <button onclick="deleteInvestment(${i.id})" class="text-gray-300 hover:text-rose-500 text-xs"><i class="fa-solid fa-trash"></i></button>
                     </div>
                     <div class="grid grid-cols-3 gap-2 text-xs pt-1">
-                        <div>
-                            <span class="text-[10px] text-gray-400">Invested</span>
-                            <p class="font-bold text-gray-800">₹${i.invested.toLocaleString('en-IN')}</p>
-                        </div>
-                        <div>
-                            <span class="text-[10px] text-gray-400">Current</span>
-                            <p class="font-bold text-indigo-700">₹${i.current.toLocaleString('en-IN')}</p>
-                        </div>
-                        <div>
-                            <span class="text-[10px] text-gray-400">Returns</span>
-                            <p class="font-bold ${profitLoss >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${profitLoss >= 0 ? '+' : ''}₹${profitLoss.toLocaleString('en-IN')} (${plPercent}%)</p>
-                        </div>
+                        <div><span class="text-[10px] text-gray-400">Invested</span><p class="font-bold text-gray-800">₹${Number(i.invested).toLocaleString('en-IN')}</p></div>
+                        <div><span class="text-[10px] text-gray-400">Current</span><p class="font-bold text-indigo-700">₹${Number(i.current).toLocaleString('en-IN')}</p></div>
+                        <div><span class="text-[10px] text-gray-400">Returns</span><p class="font-bold ${profitLoss >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${profitLoss >= 0 ? '+' : ''}₹${Number(profitLoss).toLocaleString('en-IN')} (${plPercent}%)</p></div>
                     </div>
                 `;
                 container.appendChild(el);
             });
-
             document.getElementById('total-invested-amt').innerText = '₹' + totalInv.toLocaleString('en-IN');
             document.getElementById('total-portfolio-val').innerText = '₹' + totalCur.toLocaleString('en-IN');
         }
 
-        // BANK LOANS LOGIC
-        function toggleLoanModal(show) { document.getElementById('loan-modal').classList.toggle('hidden', !show); }
-        function toggleEmiPayModal(show) { document.getElementById('emi-pay-modal').classList.toggle('hidden', !show); }
-
-        function openEmiPayModal(loanId) {
-            let loan = userData.loans.find(l => l.id === loanId);
+        window.toggleLoanModal = function(show) { document.getElementById('loan-modal').classList.toggle('hidden', !show); };
+        window.toggleEmiPayModal = function(show) { document.getElementById('emi-pay-modal').classList.toggle('hidden', !show); };
+        window.openEmiPayModal = function(loanId) {
+            const loan = userData.loans.find(l => l.id === loanId);
             if (!loan) return;
-
             document.getElementById('emi-target-loan-id').value = loan.id;
             document.getElementById('emi-modal-loan-title').innerText = 'Paying EMI for: ' + loan.name;
             document.getElementById('emi-pay-amount').value = Math.min(loan.emi, loan.remaining);
             toggleEmiPayModal(true);
-        }
-
-        function confirmEmiPayment(e) {
+        };
+        window.confirmEmiPayment = async function(e) {
             e.preventDefault();
-            const loanId = parseInt(document.getElementById('emi-target-loan-id').value);
-            const amount = parseFloat(document.getElementById('emi-pay-amount').value);
-            const source = document.getElementById('emi-payment-source').value;
-
-            let loan = userData.loans.find(l => l.id === loanId);
-            if (!loan) return;
-
-            loan.remaining = Math.max(0, loan.remaining - amount);
-
-            let sourceText = source === 'salary' ? 'Salary / Bank Account' : 'Credit Card';
-
-            if (source === 'card' && userData.cards.length) {
-                userData.cards[0].used += amount;
+            try {
+                const loanId = Number(document.getElementById('emi-target-loan-id').value);
+                const amount = parseFloat(document.getElementById('emi-pay-amount').value);
+                const source = document.getElementById('emi-payment-source').value;
+                const loan = userData.loans.find(l => l.id === loanId);
+                if (!loan) return;
+                loan.remaining = Math.max(0, loan.remaining - amount);
+                const sourceText = source === 'salary' ? 'Salary / Bank Account' : 'Credit Card';
+                const ops = [upsertLoan(loan)];
+                if (source === 'card' && userData.cards.length) {
+                    userData.cards[0].used += amount;
+                    ops.push(upsertCard(userData.cards[0]));
+                }
+                const tx = {
+                    id: Date.now(),
+                    type: 'expense',
+                    category: 'EMI',
+                    title: loan.name + ' EMI Paid',
+                    amount,
+                    source: sourceText,
+                    date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+                };
+                userData.transactions.unshift(tx);
+                ops.push(upsertTransaction(tx));
+                await Promise.all(ops);
+                renderAllViews();
+                toggleEmiPayModal(false);
+            } catch (err) {
+                alert(err.message || 'Failed to record EMI payment.');
             }
-
-            userData.transactions.unshift({
-                id: Date.now(),
-                type: 'expense',
-                category: 'EMI',
-                title: loan.name + ' EMI Paid',
-                amount: amount,
-                source: sourceText,
-                date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-            });
-
-            saveUserData();
-            toggleEmiPayModal(false);
-        }
-
-        function saveLoan(e) {
+        };
+        window.saveLoan = async function(e) {
             e.preventDefault();
-            userData.loans.push({
-                id: Date.now(),
-                name: document.getElementById('loan-name').value,
-                total: parseFloat(document.getElementById('loan-total').value),
-                remaining: parseFloat(document.getElementById('loan-remaining').value),
-                emi: parseFloat(document.getElementById('loan-emi').value)
-            });
-            saveUserData();
-            toggleLoanModal(false);
-            e.target.reset();
-        }
-
-        function deleteLoan(id) { userData.loans = userData.loans.filter(l => l.id !== id); saveUserData(); }
-
+            try {
+                const loan = {
+                    id: Date.now(),
+                    name: document.getElementById('loan-name').value.trim(),
+                    total: parseFloat(document.getElementById('loan-total').value),
+                    remaining: parseFloat(document.getElementById('loan-remaining').value),
+                    emi: parseFloat(document.getElementById('loan-emi').value)
+                };
+                userData.loans.unshift(loan);
+                await upsertLoan(loan);
+                renderAllViews();
+                toggleLoanModal(false);
+                e.target.reset();
+            } catch (err) {
+                alert(err.message || 'Failed to save loan.');
+            }
+        };
+        window.deleteLoan = async function(id) {
+            userData.loans = userData.loans.filter(l => l.id !== id);
+            renderAllViews();
+            if (currentUser && supabase) await supabase.from('fm_loans').delete().eq('id', id).eq('user_id', currentUser.id);
+        };
         function renderLoans() {
             const container = document.getElementById('loans-container');
             container.innerHTML = '';
             let totalRemaining = 0;
-
             if (!userData.loans.length) {
                 container.innerHTML = '<p class="text-xs text-gray-400 text-center py-4">No bank loans added.</p>';
             }
-
             userData.loans.forEach(l => {
                 totalRemaining += l.remaining;
                 const el = document.createElement('div');
                 el.className = 'bg-white rounded-2xl p-4 border border-gray-100 shadow-sm space-y-2';
                 el.innerHTML = `
                     <div class="flex justify-between items-start">
-                        <div>
-                            <h4 class="text-xs font-bold text-gray-800">${l.name}</h4>
-                            <p class="text-[10px] text-gray-400">Total Loan: ₹${l.total.toLocaleString('en-IN')}</p>
-                        </div>
+                        <div><h4 class="text-xs font-bold text-gray-800">${l.name}</h4><p class="text-[10px] text-gray-400">Total Loan: ₹${Number(l.total).toLocaleString('en-IN')}</p></div>
                         <button onclick="deleteLoan(${l.id})" class="text-gray-300 hover:text-rose-500 text-xs"><i class="fa-solid fa-trash"></i></button>
                     </div>
                     <div class="flex justify-between items-center text-xs">
-                        <div>
-                            <span class="text-[10px] text-gray-400">Remaining</span>
-                            <p class="font-bold text-purple-700">₹${l.remaining.toLocaleString('en-IN')}</p>
-                        </div>
-                        <div>
-                            <span class="text-[10px] text-gray-400">Monthly EMI</span>
-                            <p class="font-bold text-gray-800">₹${l.emi.toLocaleString('en-IN')}</p>
-                        </div>
+                        <div><span class="text-[10px] text-gray-400">Remaining</span><p class="font-bold text-purple-700">₹${Number(l.remaining).toLocaleString('en-IN')}</p></div>
+                        <div><span class="text-[10px] text-gray-400">Monthly EMI</span><p class="font-bold text-gray-800">₹${Number(l.emi).toLocaleString('en-IN')}</p></div>
                     </div>
                     ${l.remaining > 0 ? `<button onclick="openEmiPayModal(${l.id})" class="w-full py-1.5 bg-purple-50 text-purple-700 hover:bg-purple-100 font-semibold rounded-xl text-xs border border-purple-200 mt-1">Pay Monthly EMI</button>` : '<p class="text-[10px] text-emerald-600 font-bold text-center">Loan Completed 🎉</p>'}
                 `;
                 container.appendChild(el);
             });
-
             document.getElementById('total-loan-balance').innerText = '₹' + totalRemaining.toLocaleString('en-IN');
         }
 
-        // CARDS LOGIC
-        function toggleCardModal(show) { document.getElementById('card-modal').classList.toggle('hidden', !show); }
-        function saveCreditCard(e) {
+        window.toggleCardModal = function(show) { document.getElementById('card-modal').classList.toggle('hidden', !show); };
+        window.saveCreditCard = async function(e) {
             e.preventDefault();
-            userData.cards.push({
-                id: Date.now(),
-                name: document.getElementById('card-name').value,
-                limit: parseFloat(document.getElementById('card-limit').value),
-                used: parseFloat(document.getElementById('card-used').value),
-                stmtDay: parseInt(document.getElementById('card-stmt-day').value),
-                dueDay: parseInt(document.getElementById('card-due-day').value)
-            });
-            saveUserData();
-            toggleCardModal(false);
-            e.target.reset();
-        }
-        function deleteCard(id) { userData.cards = userData.cards.filter(c => c.id !== id); saveUserData(); }
-
+            try {
+                const card = {
+                    id: Date.now(),
+                    name: document.getElementById('card-name').value.trim(),
+                    limit: parseFloat(document.getElementById('card-limit').value),
+                    used: parseFloat(document.getElementById('card-used').value),
+                    stmtDay: parseInt(document.getElementById('card-stmt-day').value, 10),
+                    dueDay: parseInt(document.getElementById('card-due-day').value, 10)
+                };
+                userData.cards.unshift(card);
+                await upsertCard(card);
+                renderAllViews();
+                toggleCardModal(false);
+                e.target.reset();
+            } catch (err) {
+                alert(err.message || 'Failed to save card.');
+            }
+        };
+        window.deleteCard = async function(id) {
+            userData.cards = userData.cards.filter(c => c.id !== id);
+            renderAllViews();
+            if (currentUser && supabase) await supabase.from('fm_cards').delete().eq('id', id).eq('user_id', currentUser.id);
+        };
         function renderCards() {
             const container = document.getElementById('cards-container');
             container.innerHTML = '';
@@ -1006,8 +1109,8 @@
                         <button onclick="deleteCard(${c.id})" class="text-gray-400 hover:text-rose-400 text-xs"><i class="fa-solid fa-trash"></i></button>
                     </div>
                     <div class="grid grid-cols-2 gap-2 text-xs mb-2">
-                        <div><p class="text-[10px] text-gray-400">Used Balance</p><p class="font-bold text-amber-400">₹${c.used.toLocaleString('en-IN')}</p></div>
-                        <div><p class="text-[10px] text-gray-400">Limit</p><p class="font-bold text-emerald-400">₹${c.limit.toLocaleString('en-IN')}</p></div>
+                        <div><p class="text-[10px] text-gray-400">Used Balance</p><p class="font-bold text-amber-400">₹${Number(c.used).toLocaleString('en-IN')}</p></div>
+                        <div><p class="text-[10px] text-gray-400">Limit</p><p class="font-bold text-emerald-400">₹${Number(c.limit).toLocaleString('en-IN')}</p></div>
                     </div>
                     <div class="text-[10px] text-gray-300 flex justify-between border-t border-slate-800 pt-2">
                         <span>Stmt: ${c.stmtDay}th</span>
@@ -1018,107 +1121,70 @@
             });
         }
 
-        // UDHAR LOGIC WITH EXPLICIT PERSON NAME ON HOME PAGE
-        function toggleUdharModal(show) { document.getElementById('udhar-modal').classList.toggle('hidden', !show); }
-        
-        function saveUdharEntry(e) {
+        window.toggleUdharModal = function(show) { document.getElementById('udhar-modal').classList.toggle('hidden', !show); };
+        window.saveUdharEntry = async function(e) {
             e.preventDefault();
-            const type = document.getElementById('udhar-type').value;
-            const person = document.getElementById('udhar-person').value.trim();
-            const amount = parseFloat(document.getElementById('udhar-amount').value);
-            const source = document.getElementById('udhar-source').value;
-            const note = document.getElementById('udhar-note').value.trim();
-
-            userData.udhar.push({
-                id: Date.now(),
-                type,
-                person,
-                amount,
-                note,
-                status: 'due',
-                source
-            });
-
-            // Detailed Title showing Person Name and Note for Home Page History
-            let detailNote = note ? ` (${note})` : '';
-            if (type === 'given') {
-                userData.transactions.unshift({
-                    id: Date.now(),
-                    type: 'expense',
+            try {
+                const type = document.getElementById('udhar-type').value;
+                const person = document.getElementById('udhar-person').value.trim();
+                const amount = parseFloat(document.getElementById('udhar-amount').value);
+                const source = document.getElementById('udhar-source').value;
+                const note = document.getElementById('udhar-note').value.trim();
+                const u = { id: Date.now(), type, person, amount, note, status: 'due', source };
+                const detailNote = note ? ` (${note})` : '';
+                const tx = {
+                    id: Date.now() + 1,
+                    type: type === 'given' ? 'expense' : 'income',
                     category: 'Udhar',
-                    title: `Udhar Given: ${person}${detailNote}`,
-                    amount: amount,
-                    source: source,
+                    title: `${type === 'given' ? 'Udhar Given' : 'Udhar Taken'}: ${person}${detailNote}`,
+                    amount,
+                    source,
                     date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-                });
-            } else {
-                userData.transactions.unshift({
-                    id: Date.now(),
-                    type: 'income',
-                    category: 'Udhar',
-                    title: `Udhar Taken: ${person}${detailNote}`,
-                    amount: amount,
-                    source: source,
-                    date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-                });
+                };
+                userData.udhar.unshift(u);
+                userData.transactions.unshift(tx);
+                await Promise.all([upsertUdhar(u), upsertTransaction(tx)]);
+                renderAllViews();
+                toggleUdharModal(false);
+                e.target.reset();
+            } catch (err) {
+                alert(err.message || 'Failed to save udhar.');
             }
-
-            saveUserData();
-            toggleUdharModal(false);
-            e.target.reset();
-        }
-
-        function settleUdhar(id) {
-            let u = userData.udhar.find(x => x.id === id);
+        };
+        window.settleUdhar = async function(id) {
+            const u = userData.udhar.find(x => x.id === id);
             if (!u || u.status === 'settled') return;
-
             u.status = 'settled';
-
-            if (u.type === 'given') {
-                userData.transactions.unshift({
-                    id: Date.now(),
-                    type: 'income',
-                    category: 'Udhar',
-                    title: `Udhar Recovered from ${u.person}`,
-                    amount: u.amount,
-                    source: u.source || 'Salary / Bank Account',
-                    date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-                });
-            } else {
-                userData.transactions.unshift({
-                    id: Date.now(),
-                    type: 'expense',
-                    category: 'Udhar',
-                    title: `Udhar Repaid to ${u.person}`,
-                    amount: u.amount,
-                    source: u.source || 'Salary / Bank Account',
-                    date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-                });
-            }
-
-            saveUserData();
-        }
-
-        function deleteUdhar(id) { 
-            userData.udhar = userData.udhar.filter(u => u.id !== id); 
-            saveUserData(); 
-        }
-
+            const tx = {
+                id: Date.now(),
+                type: u.type === 'given' ? 'income' : 'expense',
+                category: 'Udhar',
+                title: u.type === 'given' ? `Udhar Recovered from ${u.person}` : `Udhar Repaid to ${u.person}`,
+                amount: u.amount,
+                source: u.source || 'Salary / Bank Account',
+                date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+            };
+            userData.transactions.unshift(tx);
+            await Promise.all([upsertUdhar(u), upsertTransaction(tx)]);
+            renderAllViews();
+        };
+        window.deleteUdhar = async function(id) {
+            userData.udhar = userData.udhar.filter(u => u.id !== id);
+            renderAllViews();
+            if (currentUser && supabase) await supabase.from('fm_udhar').delete().eq('id', id).eq('user_id', currentUser.id);
+        };
         function renderUdhar() {
             const list = document.getElementById('udhar-list');
             list.innerHTML = '';
             let given = 0, taken = 0;
-
             if (!userData.udhar.length) {
                 list.innerHTML = '<p class="text-xs text-gray-400 text-center py-4">No udhar records found.</p>';
             }
-
             userData.udhar.forEach(u => {
                 if (u.status === 'due') {
                     if (u.type === 'given') given += u.amount;
                     if (u.type === 'taken') taken += u.amount;
                 }
-
                 const item = document.createElement('div');
                 item.className = `p-3.5 rounded-2xl bg-white border ${u.status === 'settled' ? 'border-gray-100 opacity-60' : 'border-gray-200'} shadow-sm flex justify-between items-center`;
                 item.innerHTML = `
@@ -1132,27 +1198,23 @@
                         <p class="text-[10px] text-gray-400">${u.type === 'given' ? 'Given (Lena hai)' : 'Taken (Dena hai)'} ${u.note ? '• ' + u.note : ''}</p>
                     </div>
                     <div class="flex items-center gap-2">
-                        <span class="text-xs font-bold ${u.type === 'given' ? 'text-amber-600' : 'text-rose-600'}">₹${u.amount.toLocaleString('en-IN')}</span>
+                        <span class="text-xs font-bold ${u.type === 'given' ? 'text-amber-600' : 'text-rose-600'}">₹${Number(u.amount).toLocaleString('en-IN')}</span>
                         ${u.status === 'due' ? `<button onclick="settleUdhar(${u.id})" class="text-[10px] text-emerald-600 font-bold bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200 shadow-sm">Settle Now</button>` : ''}
                         <button onclick="deleteUdhar(${u.id})" class="text-gray-300 hover:text-rose-500 text-xs"><i class="fa-solid fa-trash"></i></button>
                     </div>
                 `;
                 list.appendChild(item);
             });
-
             document.getElementById('total-udhar-given').innerText = '₹' + given.toLocaleString('en-IN');
             document.getElementById('total-udhar-taken').innerText = '₹' + taken.toLocaleString('en-IN');
         }
 
-        // REPORTS LOGIC
         function renderReports() {
             if (typeof Chart === 'undefined') return;
-
             const catMap = {};
             userData.transactions.filter(t => t.type === 'expense').forEach(t => {
                 catMap[t.category] = (catMap[t.category] || 0) + t.amount;
             });
-
             const ctxCat = document.getElementById('categoryChart').getContext('2d');
             if (catChart) catChart.destroy();
             catChart = new Chart(ctxCat, {
@@ -1166,7 +1228,6 @@
 
             const inc = userData.transactions.filter(t => t.type === 'income').reduce((a, b) => a + b.amount, 0);
             const exp = userData.transactions.filter(t => t.type === 'expense').reduce((a, b) => a + b.amount, 0);
-
             const ctxInc = document.getElementById('incomeExpenseChart').getContext('2d');
             if (incExpChart) incExpChart.destroy();
             incExpChart = new Chart(ctxInc, {
@@ -1178,6 +1239,8 @@
                 options: { plugins: { legend: { display: false } } }
             });
         }
+
+        window.addEventListener('DOMContentLoaded', initAuthListener);
     </script>
 </body>
 </html>
