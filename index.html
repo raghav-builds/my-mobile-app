@@ -190,6 +190,29 @@
                             <select id="tx-linked-id" class="w-full mt-1 p-2.5 bg-indigo-50 border border-indigo-200 rounded-xl text-xs font-semibold text-indigo-900"></select>
                         </div>
 
+                        <!-- Cross-Tab Smart Detail Box (Person / Account / Investment / Card Name) -->
+                        <div id="cross-tab-detail-box" class="hidden p-3 bg-amber-50/80 border border-amber-200 rounded-xl space-y-2">
+                            <div id="udhar-mode-row" class="hidden">
+                                <label class="text-[11px] font-bold text-amber-900">Udhar Direction (Lena hai ya Dena hai?)</label>
+                                <select id="tx-udhar-direction" class="w-full mt-1 p-2 bg-white border border-amber-200 rounded-lg text-xs font-semibold text-gray-800">
+                                    <option value="taken">🏦 Taken / Dena hai (Maine Liya — Udhar tab mein Dena baki)</option>
+                                    <option value="given">🤝 Given / Lena hai (Maine Diya — Udhar tab mein Lena baki)</option>
+                                </select>
+                            </div>
+                            <div id="inv-mode-row" class="hidden">
+                                <label class="text-[11px] font-bold text-amber-900">Investment Type</label>
+                                <select id="tx-inv-type" class="w-full mt-1 p-2 bg-white border border-amber-200 rounded-lg text-xs font-semibold text-gray-800">
+                                    <option value="sip">📈 Mutual Fund / SIP</option>
+                                    <option value="lic">🛡️ LIC / Insurance Policy</option>
+                                    <option value="stock">📊 Share Market / Stocks</option>
+                                </select>
+                            </div>
+                            <div id="party-name-row" class="hidden">
+                                <label class="text-[11px] font-bold text-amber-900" id="party-name-label">Person / Account / Asset Name</label>
+                                <input type="text" id="tx-party-name" placeholder="e.g., Amit / SBI Loan / Nippon SIP" class="w-full mt-1 p-2 bg-white border border-amber-200 rounded-lg text-xs text-gray-800">
+                            </div>
+                        </div>
+
                         <div>
                             <label class="text-[11px] font-semibold text-gray-500">Title / Description</label>
                             <input type="text" id="tx-title" placeholder="e.g., Grocery, SIP Investment" required class="w-full mt-1 p-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs">
@@ -997,76 +1020,212 @@
             const category = document.getElementById('tx-category').value;
             const box = document.getElementById('linked-account-box');
             const select = document.getElementById('tx-linked-id');
-            select.innerHTML = '';
+            const detailBox = document.getElementById('cross-tab-detail-box');
+            const udharDirRow = document.getElementById('udhar-mode-row');
+            const invTypeRow = document.getElementById('inv-mode-row');
+            const partyRow = document.getElementById('party-name-row');
+            const partyLabel = document.getElementById('party-name-label');
+            const partyInput = document.getElementById('tx-party-name');
+            const udharDirSelect = document.getElementById('tx-udhar-direction');
+
+            select.innerHTML = '<option value="">-- Create New / Standalone Entry --</option>';
+            box.classList.add('hidden');
+            detailBox.classList.add('hidden');
+            udharDirRow.classList.add('hidden');
+            invTypeRow.classList.add('hidden');
+            partyRow.classList.add('hidden');
 
             if (type === 'expense') {
-                if (category === 'EMI' && userData.loans.length) {
+                if (category === 'EMI') {
                     box.classList.remove('hidden');
                     userData.loans.forEach(l => {
-                        select.innerHTML += `<option value="loan_${l.id}">🏦 Loan: ${l.name} (Rem: ₹${l.remaining})</option>`;
+                        select.innerHTML += `<option value="loan_${l.id}">🏦 Existing Loan: ${l.name} (Rem: ₹${l.remaining})</option>`;
                     });
-                    return;
-                } else if (category === 'Bills' && userData.cards.length) {
+                    detailBox.classList.remove('hidden');
+                    partyRow.classList.remove('hidden');
+                    partyLabel.innerText = 'Loan Name (agar naya loan add karna ho)';
+                    partyInput.placeholder = 'e.g., Car Loan / Personal Loan';
+                } else if (category === 'Bills') {
                     box.classList.remove('hidden');
                     userData.cards.forEach(c => {
                         select.innerHTML += `<option value="card_${c.id}">💳 Card Bill: ${c.name} (Used: ₹${c.used})</option>`;
                     });
-                    return;
                 } else if (category === 'Udhar') {
                     const pendingTaken = userData.udhar.filter(u => u.type === 'taken' && u.status === 'due');
                     if (pendingTaken.length) {
                         box.classList.remove('hidden');
                         pendingTaken.forEach(u => {
-                            select.innerHTML += `<option value="udhar_${u.id}">🤝 Repay Udhar: ${u.person} (Due: ₹${u.amount})</option>`;
+                            select.innerHTML += `<option value="udhar_${u.id}">🤝 Repay Taken Udhar: ${u.person} (Due: ₹${u.amount})</option>`;
                         });
-                        return;
                     }
+                    detailBox.classList.remove('hidden');
+                    udharDirRow.classList.remove('hidden');
+                    udharDirSelect.value = 'given';
+                    partyRow.classList.remove('hidden');
+                    partyLabel.innerText = 'Person Name (Kisko diya ya kisko repay kiya?)';
+                    partyInput.placeholder = 'e.g., Amit';
+                } else if (category === 'Investment') {
+                    detailBox.classList.remove('hidden');
+                    invTypeRow.classList.remove('hidden');
+                    partyRow.classList.remove('hidden');
+                    partyLabel.innerText = 'Investment / Scheme Name (Portfolio mein add hoga)';
+                    partyInput.placeholder = 'e.g., Nippon Small Cap / LIC Policy';
                 }
-            } else if (type === 'income' && category === 'Udhar') {
-                const pendingGiven = userData.udhar.filter(u => u.type === 'given' && u.status === 'due');
-                if (pendingGiven.length) {
-                    box.classList.remove('hidden');
-                    pendingGiven.forEach(u => {
-                        select.innerHTML += `<option value="udhar_${u.id}">🤝 Udhar Recovery: ${u.person} (Pending: ₹${u.amount})</option>`;
-                    });
-                    return;
+            } else if (type === 'income') {
+                if (category === 'Udhar') {
+                    const pendingGiven = userData.udhar.filter(u => u.type === 'given' && u.status === 'due');
+                    if (pendingGiven.length) {
+                        box.classList.remove('hidden');
+                        pendingGiven.forEach(u => {
+                            select.innerHTML += `<option value="udhar_${u.id}">🤝 Recover Given Udhar: ${u.person} (Pending: ₹${u.amount})</option>`;
+                        });
+                    }
+                    detailBox.classList.remove('hidden');
+                    udharDirRow.classList.remove('hidden');
+                    udharDirSelect.value = 'taken';
+                    partyRow.classList.remove('hidden');
+                    partyLabel.innerText = 'Person Name (Kisse liya ya kisse wapas mila?)';
+                    partyInput.placeholder = 'e.g., Rohit';
+                } else if (category === 'EMI' || category === 'Other') {
+                    detailBox.classList.remove('hidden');
+                    partyRow.classList.remove('hidden');
+                    partyLabel.innerText = 'Loan / Account Name (optional)';
+                    partyInput.placeholder = 'e.g., Home Loan';
                 }
             }
-            box.classList.add('hidden');
+
+            const sourceVal = document.getElementById('tx-source')?.value || '';
+            if (type === 'expense' && sourceVal === 'Credit Card' && userData.cards.length && category !== 'Bills') {
+                box.classList.remove('hidden');
+                select.innerHTML = '';
+                userData.cards.forEach(c => {
+                    select.innerHTML += `<option value="card_spend_${c.id}">💳 Spend on Card: ${c.name} (Used: ₹${c.used})</option>`;
+                });
+            }
         };
+
+        function extractPersonOrTitle(partyInputVal, titleVal, category) {
+            if (partyInputVal && partyInputVal.trim()) return partyInputVal.trim();
+            const cleaned = (titleVal || '').replace(/^(udhar\s*(given|taken)?\s*:?\s*|loan\s*:?\s*|investment\s*:?\s*)/i, '').split(/[-–(|]/)[0].trim();
+            return cleaned || category;
+        }
 
         window.addTransaction = async function(e) {
             e.preventDefault();
             try {
                 const type = document.getElementById('tx-type').value;
                 const category = document.getElementById('tx-category').value;
-                const title = document.getElementById('tx-title').value.trim();
+                let title = document.getElementById('tx-title').value.trim();
                 const amount = parseFloat(document.getElementById('tx-amount').value);
                 const source = document.getElementById('tx-source').value;
-                const linkedVal = document.getElementById('tx-linked-id').value;
+                const linkedVal = document.getElementById('tx-linked-id')?.value || '';
+                const partyNameRaw = (document.getElementById('tx-party-name')?.value || '').trim();
+                const udharDirVal = document.getElementById('tx-udhar-direction')?.value || '';
+                const invTypeVal = document.getElementById('tx-inv-type')?.value || 'sip';
+                const dateStr = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+                const dbOps = [];
+                let handledByExistingLink = false;
 
                 if (linkedVal && !document.getElementById('linked-account-box').classList.contains('hidden')) {
-                    const [targetType, idStr] = linkedVal.split('_');
-                    const targetId = Number(idStr);
+                    const [targetType, subOrId, maybeId] = linkedVal.split('_');
                     if (targetType === 'loan' && type === 'expense') {
+                        const targetId = Number(subOrId);
                         const loan = userData.loans.find(l => l.id === targetId);
                         if (loan) {
                             loan.remaining = Math.max(0, loan.remaining - amount);
-                            await upsertLoan(loan);
+                            dbOps.push(upsertLoan(loan));
+                            handledByExistingLink = true;
+                        }
+                    } else if (targetType === 'card' && subOrId === 'spend' && type === 'expense') {
+                        const cardId = Number(maybeId);
+                        const card = userData.cards.find(c => c.id === cardId);
+                        if (card) {
+                            card.used = card.used + amount;
+                            dbOps.push(upsertCard(card));
+                            handledByExistingLink = true;
                         }
                     } else if (targetType === 'card' && type === 'expense') {
+                        const targetId = Number(subOrId);
                         const card = userData.cards.find(c => c.id === targetId);
                         if (card) {
                             card.used = Math.max(0, card.used - amount);
-                            await upsertCard(card);
+                            dbOps.push(upsertCard(card));
+                            handledByExistingLink = true;
                         }
                     } else if (targetType === 'udhar') {
+                        const targetId = Number(subOrId);
                         const u = userData.udhar.find(x => x.id === targetId);
                         if (u) {
-                            if (amount >= u.amount) u.status = 'settled';
-                            else u.amount -= amount;
-                            await upsertUdhar(u);
+                            if (amount >= u.amount) {
+                                u.amount = 0;
+                                u.status = 'settled';
+                            } else {
+                                u.amount = Number((u.amount - amount).toFixed(2));
+                            }
+                            dbOps.push(upsertUdhar(u));
+                            handledByExistingLink = true;
                         }
+                    }
+                }
+
+                // Auto-create / reflect in Udhar tab when category is Udhar and not settling an existing pending item
+                if (!handledByExistingLink && category === 'Udhar') {
+                    const person = extractPersonOrTitle(partyNameRaw, title, 'Udhar');
+                    const effectiveUdharType = udharDirVal || (type === 'income' ? 'taken' : 'given');
+                    const newUdhar = {
+                        id: Date.now() + 2,
+                        type: effectiveUdharType,
+                        person,
+                        amount,
+                        note: title,
+                        status: 'due',
+                        source
+                    };
+                    userData.udhar.unshift(newUdhar);
+                    dbOps.push(upsertUdhar(newUdhar));
+                    if (!partyNameRaw && !/udhar/i.test(title)) {
+                        title = `${effectiveUdharType === 'taken' ? 'Udhar Taken' : 'Udhar Given'}: ${person} (${title})`;
+                    }
+                }
+
+                // Auto-create / reflect in Investments tab when category is Investment
+                if (!handledByExistingLink && category === 'Investment' && type === 'expense') {
+                    const invName = extractPersonOrTitle(partyNameRaw, title, 'Investment');
+                    const existingInv = userData.investments.find(i => i.name.toLowerCase() === invName.toLowerCase() && i.type === invTypeVal);
+                    if (existingInv) {
+                        existingInv.invested = Number(existingInv.invested || 0) + amount;
+                        existingInv.current = Number(existingInv.current || 0) + amount;
+                        dbOps.push(upsertInvestment(existingInv));
+                    } else {
+                        const newInv = {
+                            id: Date.now() + 3,
+                            type: invTypeVal,
+                            name: invName,
+                            invested: amount,
+                            current: amount
+                        };
+                        userData.investments.unshift(newInv);
+                        dbOps.push(upsertInvestment(newInv));
+                    }
+                }
+
+                // Auto-create / reflect in Loans tab when category is EMI and no existing loan selected
+                if (!handledByExistingLink && category === 'EMI' && type === 'expense' && partyNameRaw) {
+                    const existingLoan = userData.loans.find(l => l.name.toLowerCase() === partyNameRaw.toLowerCase());
+                    if (existingLoan) {
+                        existingLoan.remaining = Math.max(0, Number(existingLoan.remaining || 0) - amount);
+                        dbOps.push(upsertLoan(existingLoan));
+                    } else {
+                        const newLoan = {
+                            id: Date.now() + 4,
+                            name: partyNameRaw,
+                            total: amount,
+                            remaining: 0,
+                            emi: amount
+                        };
+                        userData.loans.unshift(newLoan);
+                        dbOps.push(upsertLoan(newLoan));
                     }
                 }
 
@@ -1077,14 +1236,16 @@
                     title,
                     amount,
                     source,
-                    date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+                    date: dateStr
                 };
                 userData.transactions.unshift(tx);
-                await upsertTransaction(tx);
+                dbOps.unshift(upsertTransaction(tx));
+                await Promise.all(dbOps);
+
                 renderAllViews();
                 e.target.reset();
                 updateTxSourceOptions();
-                document.getElementById('linked-account-box').classList.add('hidden');
+                handleCategoryChange();
             } catch (err) {
                 alert(err.message || 'Failed to save transaction.');
             }
