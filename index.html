@@ -40,6 +40,22 @@
                 </div>
                 <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm shadow-md transition">Sign In</button>
                 
+                <div class="pt-2 border-t border-gray-100">
+                    <button type="button" onclick="toggleSupabaseConfig()" class="w-full text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 flex items-center justify-center gap-1.5 py-1">
+                        <i class="fa-solid fa-database"></i> Configure Supabase URL & Key
+                    </button>
+                    <div id="supabase-config-box" class="hidden mt-3 p-3 bg-indigo-50/70 border border-indigo-200 rounded-2xl space-y-2.5">
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-600 uppercase">Supabase Project URL</label>
+                            <input type="url" id="cfg-supabase-url" placeholder="https://xxxx.supabase.co" class="w-full mt-1 px-3 py-2 rounded-lg bg-white border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-600 uppercase">Publishable / Anon Key</label>
+                            <input type="text" id="cfg-supabase-key" placeholder="sb_publishable_... or eyJ..." class="w-full mt-1 px-3 py-2 rounded-lg bg-white border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <button type="button" onclick="saveSupabaseConfig()" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-xs transition">Save & Connect</button>
+                    </div>
+                </div>
                 <div id="auth-status-msg" class="text-xs text-center text-rose-600 font-medium hidden"></div>
             </form>
 
@@ -467,12 +483,55 @@
     <script type="module">
         import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-        // Replace with your Supabase Project URL and Publishable/Anon Key
-        const SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
-        const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+        // Replace with your Supabase Project URL and Publishable/Anon Key, or set them via the UI button below
+        const DEFAULT_SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
+        const DEFAULT_SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
 
-        const isConfigured = !SUPABASE_URL.includes('YOUR_PROJECT_REF') && !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
-        const supabase = isConfigured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+        function getSupabaseCredentials() {
+            const savedUrl = (localStorage.getItem('fm_supabase_url') || '').trim();
+            const savedKey = (localStorage.getItem('fm_supabase_key') || '').trim();
+            const url = savedUrl || DEFAULT_SUPABASE_URL;
+            const key = savedKey || DEFAULT_SUPABASE_ANON_KEY;
+            const valid = Boolean(url && key && !url.includes('YOUR_PROJECT_REF') && !key.includes('YOUR_SUPABASE_ANON_KEY'));
+            return { url, key, valid };
+        }
+
+        let { url: SUPABASE_URL, key: SUPABASE_ANON_KEY, valid: isConfigured } = getSupabaseCredentials();
+        let supabase = isConfigured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+        window.toggleSupabaseConfig = function() {
+            const box = document.getElementById('supabase-config-box');
+            if (!box) return;
+            box.classList.toggle('hidden');
+            const creds = getSupabaseCredentials();
+            const urlInput = document.getElementById('cfg-supabase-url');
+            const keyInput = document.getElementById('cfg-supabase-key');
+            if (urlInput && !urlInput.value && creds.url && !creds.url.includes('YOUR_PROJECT_REF')) urlInput.value = creds.url;
+            if (keyInput && !keyInput.value && creds.key && !creds.key.includes('YOUR_SUPABASE_ANON_KEY')) keyInput.value = creds.key;
+        };
+
+        window.saveSupabaseConfig = async function() {
+            const url = (document.getElementById('cfg-supabase-url')?.value || '').trim().replace(/\/+$/, '');
+            const key = (document.getElementById('cfg-supabase-key')?.value || '').trim();
+            if (!url || !/^https:\/\/.+\.supabase\.co$/i.test(url)) {
+                setAuthMsg('Please enter a valid Supabase URL (https://your-project.supabase.co).');
+                return;
+            }
+            if (!key || key.length < 20) {
+                setAuthMsg('Please enter a valid Supabase Publishable or Anon key.');
+                return;
+            }
+            localStorage.setItem('fm_supabase_url', url);
+            localStorage.setItem('fm_supabase_key', key);
+            SUPABASE_URL = url;
+            SUPABASE_ANON_KEY = key;
+            isConfigured = true;
+            supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            document.getElementById('auth-status-msg')?.classList.add('hidden');
+            document.getElementById('supabase-config-box')?.classList.add('hidden');
+            setAuthMsg('Supabase connected! You can now Sign In or Sign Up.', false);
+            await initAuthListener();
+        };
 
         let currentUser = null;
         let userData = { transactions: [], investments: [], loans: [], cards: [], udhar: [] };
