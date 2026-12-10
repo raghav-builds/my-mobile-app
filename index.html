@@ -40,22 +40,6 @@
                 </div>
                 <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm shadow-md transition">Sign In</button>
                 
-                <div class="pt-2 border-t border-gray-100">
-                    <button type="button" onclick="toggleSupabaseConfig()" class="w-full text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 flex items-center justify-center gap-1.5 py-1">
-                        <i class="fa-solid fa-database"></i> Configure Supabase URL & Key
-                    </button>
-                    <div id="supabase-config-box" class="hidden mt-3 p-3 bg-indigo-50/70 border border-indigo-200 rounded-2xl space-y-2.5">
-                        <div>
-                            <label class="text-[10px] font-bold text-gray-600 uppercase">Supabase Project URL</label>
-                            <input type="url" id="cfg-supabase-url" placeholder="https://xxxx.supabase.co" class="w-full mt-1 px-3 py-2 rounded-lg bg-white border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        </div>
-                        <div>
-                            <label class="text-[10px] font-bold text-gray-600 uppercase">Publishable / Anon Key</label>
-                            <input type="text" id="cfg-supabase-key" placeholder="sb_publishable_... or eyJ..." class="w-full mt-1 px-3 py-2 rounded-lg bg-white border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                        </div>
-                        <button type="button" onclick="saveSupabaseConfig()" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-xs transition">Save & Connect</button>
-                    </div>
-                </div>
                 <div id="auth-status-msg" class="text-xs text-center text-rose-600 font-medium hidden"></div>
             </form>
 
@@ -75,6 +59,18 @@
                 <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm shadow-md transition">Create Account</button>
                 <div id="signup-status-msg" class="text-xs text-center text-rose-600 font-medium hidden"></div>
             </form>
+
+            <!-- QUICK DEMO SECTION -->
+            <div class="mt-6 pt-4 border-t border-gray-100">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Quick Demo</span>
+                    <span class="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full font-semibold">Local Preview Only</span>
+                </div>
+                <p class="text-[11px] text-gray-500 mb-3">Test dashboard, transactions, SIP/LIC/stocks, loans, credit cards, udhar & reports instantly without Supabase login.</p>
+                <button type="button" onclick="startQuickDemo()" class="w-full py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-semibold rounded-xl text-xs transition flex items-center justify-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-bolt text-amber-600"></i> Launch Quick Demo
+                </button>
+            </div>
         </div>
     </div>
 
@@ -484,58 +480,56 @@
     <script type="module">
         import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-        // Replace with your Supabase Project URL and Publishable/Anon Key, or set them via the UI button below
-        const DEFAULT_SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
-        const DEFAULT_SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+        // ==========================================
+        // EDIT THESE TWO VALUES DIRECTLY IN THE CODE
+        // ==========================================
+        const SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
+        const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
 
-        function getSupabaseCredentials() {
-            const savedUrl = (localStorage.getItem('fm_supabase_url') || '').trim();
-            const savedKey = (localStorage.getItem('fm_supabase_key') || '').trim();
-            const url = savedUrl || DEFAULT_SUPABASE_URL;
-            const key = savedKey || DEFAULT_SUPABASE_ANON_KEY;
-            const valid = Boolean(url && key && !url.includes('YOUR_PROJECT_REF') && !key.includes('YOUR_SUPABASE_ANON_KEY'));
-            return { url, key, valid };
-        }
-
-        let { url: SUPABASE_URL, key: SUPABASE_ANON_KEY, valid: isConfigured } = getSupabaseCredentials();
-        let supabase = isConfigured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-
-        window.toggleSupabaseConfig = function() {
-            const box = document.getElementById('supabase-config-box');
-            if (!box) return;
-            box.classList.toggle('hidden');
-            const creds = getSupabaseCredentials();
-            const urlInput = document.getElementById('cfg-supabase-url');
-            const keyInput = document.getElementById('cfg-supabase-key');
-            if (urlInput && !urlInput.value && creds.url && !creds.url.includes('YOUR_PROJECT_REF')) urlInput.value = creds.url;
-            if (keyInput && !keyInput.value && creds.key && !creds.key.includes('YOUR_SUPABASE_ANON_KEY')) keyInput.value = creds.key;
-        };
-
-        window.saveSupabaseConfig = async function() {
-            const url = (document.getElementById('cfg-supabase-url')?.value || '').trim().replace(/\/+$/, '');
-            const key = (document.getElementById('cfg-supabase-key')?.value || '').trim();
-            if (!url || !/^https:\/\/.+\.supabase\.co$/i.test(url)) {
-                setAuthMsg('Please enter a valid Supabase URL (https://your-project.supabase.co).');
-                return;
-            }
-            if (!key || key.length < 20) {
-                setAuthMsg('Please enter a valid Supabase Publishable or Anon key.');
-                return;
-            }
-            localStorage.setItem('fm_supabase_url', url);
-            localStorage.setItem('fm_supabase_key', key);
-            SUPABASE_URL = url;
-            SUPABASE_ANON_KEY = key;
-            isConfigured = true;
-            supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-            document.getElementById('auth-status-msg')?.classList.add('hidden'); document.getElementById('signup-status-msg')?.classList.add('hidden');
-            document.getElementById('supabase-config-box')?.classList.add('hidden');
-            setAuthMsg('Supabase connected! You can now Sign In or Sign Up.', false);
-            await initAuthListener();
-        };
+        const isConfigured = !SUPABASE_URL.includes('YOUR_PROJECT_REF') && !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
+        const supabase = isConfigured ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
         let currentUser = null;
+        let isDemoMode = false;
         let userData = { transactions: [], investments: [], loans: [], cards: [], udhar: [] };
+
+        function getDemoSampleData() {
+            return {
+                transactions: [
+                    { id: 101, type: 'income', category: 'Salary', title: 'Monthly Salary Credit', amount: 45000, source: 'Salary / Bank Account', date: '01 Dec' },
+                    { id: 102, type: 'expense', category: 'EMI', title: 'Car Loan EMI Paid', amount: 12500, source: 'Salary / Bank Account', date: '05 Dec' },
+                    { id: 103, type: 'expense', category: 'Investment', title: 'Investment [SIP / Mutual Fund]: Nippon India Small Cap Fund', amount: 5000, source: 'Salary / Bank Account', date: '07 Dec' },
+                    { id: 104, type: 'expense', category: 'Food', title: 'Dinner & Groceries', amount: 2400, source: 'Credit Card', date: '09 Dec' }
+                ],
+                investments: [
+                    { id: 201, type: 'sip', name: 'Nippon India Small Cap Fund', invested: 60000, current: 74500 },
+                    { id: 202, type: 'lic', name: 'LIC Jeevan Anand Policy', invested: 50000, current: 54200 },
+                    { id: 203, type: 'stock', name: 'Equity Stocks Portfolio', invested: 35000, current: 39800 }
+                ],
+                loans: [
+                    { id: 301, name: 'Car Loan', total: 500000, remaining: 337500, emi: 12500 }
+                ],
+                cards: [
+                    { id: 401, name: 'HDFC Bank Credit Card', limit: 100000, used: 18400, stmtDay: 15, dueDay: 5 }
+                ],
+                udhar: [
+                    { id: 501, type: 'given', person: 'Amit', amount: 5000, note: 'Urgent help', status: 'due', source: 'Cash' },
+                    { id: 502, type: 'taken', person: 'Rohit', amount: 3000, note: 'Fuel & travel', status: 'due', source: 'Salary / Bank Account' }
+                ]
+            };
+        }
+
+        window.startQuickDemo = function() {
+            isDemoMode = true;
+            currentUser = {
+                id: 'demo-user',
+                email: 'demo@financemanager.local',
+                user_metadata: { full_name: 'Demo User' }
+            };
+            userData = getDemoSampleData();
+            setSyncStatus('⚡ Quick Demo Mode (Local)', false);
+            showDashboard();
+        };
         let catChart = null;
         let incExpChart = null;
 
@@ -603,7 +597,8 @@
         };
 
         window.logout = async function() {
-            if (supabase) await supabase.auth.signOut();
+            if (!isDemoMode && supabase) await supabase.auth.signOut();
+            isDemoMode = false;
             currentUser = null;
             userData = { transactions: [], investments: [], loans: [], cards: [], udhar: [] };
             document.getElementById('auth-container').classList.remove('hidden');
@@ -697,6 +692,7 @@
         }
 
         async function upsertTransaction(tx) {
+            if (isDemoMode) return;
             if (!currentUser || !supabase) return;
             const { error } = await supabase.from('fm_transactions').upsert({
                 id: tx.id,
@@ -712,6 +708,7 @@
         }
 
         async function upsertInvestment(inv) {
+            if (isDemoMode) return;
             if (!currentUser || !supabase) return;
             const { error } = await supabase.from('fm_investments').upsert({
                 id: inv.id,
@@ -725,6 +722,7 @@
         }
 
         async function upsertLoan(loan) {
+            if (isDemoMode) return;
             if (!currentUser || !supabase) return;
             const { error } = await supabase.from('fm_loans').upsert({
                 id: loan.id,
@@ -738,6 +736,7 @@
         }
 
         async function upsertCard(card) {
+            if (isDemoMode) return;
             if (!currentUser || !supabase) return;
             const { error } = await supabase.from('fm_cards').upsert({
                 id: card.id,
@@ -752,6 +751,7 @@
         }
 
         async function upsertUdhar(u) {
+            if (isDemoMode) return;
             if (!currentUser || !supabase) return;
             const { error } = await supabase.from('fm_udhar').upsert({
                 id: u.id,
@@ -920,7 +920,7 @@
         window.deleteTransaction = async function(id) {
             userData.transactions = userData.transactions.filter(t => t.id !== id);
             renderAllViews();
-            if (currentUser && supabase) {
+            if (!isDemoMode && currentUser && supabase) {
                 await supabase.from('fm_transactions').delete().eq('id', id).eq('user_id', currentUser.id);
             }
         };
@@ -998,7 +998,7 @@
         window.deleteInvestment = async function(id) {
             userData.investments = userData.investments.filter(i => i.id !== id);
             renderAllViews();
-            if (currentUser && supabase) await supabase.from('fm_investments').delete().eq('id', id).eq('user_id', currentUser.id);
+            if (!isDemoMode && currentUser && supabase) await supabase.from('fm_investments').delete().eq('id', id).eq('user_id', currentUser.id);
         };
         function renderInvestments() {
             const container = document.getElementById('investments-container');
@@ -1100,7 +1100,7 @@
         window.deleteLoan = async function(id) {
             userData.loans = userData.loans.filter(l => l.id !== id);
             renderAllViews();
-            if (currentUser && supabase) await supabase.from('fm_loans').delete().eq('id', id).eq('user_id', currentUser.id);
+            if (!isDemoMode && currentUser && supabase) await supabase.from('fm_loans').delete().eq('id', id).eq('user_id', currentUser.id);
         };
         function renderLoans() {
             const container = document.getElementById('loans-container');
@@ -1153,7 +1153,7 @@
         window.deleteCard = async function(id) {
             userData.cards = userData.cards.filter(c => c.id !== id);
             renderAllViews();
-            if (currentUser && supabase) await supabase.from('fm_cards').delete().eq('id', id).eq('user_id', currentUser.id);
+            if (!isDemoMode && currentUser && supabase) await supabase.from('fm_cards').delete().eq('id', id).eq('user_id', currentUser.id);
         };
         function renderCards() {
             const container = document.getElementById('cards-container');
@@ -1233,7 +1233,7 @@
         window.deleteUdhar = async function(id) {
             userData.udhar = userData.udhar.filter(u => u.id !== id);
             renderAllViews();
-            if (currentUser && supabase) await supabase.from('fm_udhar').delete().eq('id', id).eq('user_id', currentUser.id);
+            if (!isDemoMode && currentUser && supabase) await supabase.from('fm_udhar').delete().eq('id', id).eq('user_id', currentUser.id);
         };
         function renderUdhar() {
             const list = document.getElementById('udhar-list');
