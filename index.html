@@ -38,9 +38,45 @@
                     <label class="text-xs font-semibold text-gray-600">Password</label>
                     <input type="password" id="login-password" required class="w-full mt-1 px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="••••••••">
                 </div>
+                <div class="flex justify-end">
+                    <button type="button" onclick="sendPasswordResetOtp()" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 transition">
+                        Forgot Password? Send Reset OTP
+                    </button>
+                </div>
                 <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm shadow-md transition">Sign In</button>
                 
                 <div id="auth-status-msg" class="text-xs text-center text-rose-600 font-medium hidden"></div>
+
+                <!-- PASSWORD RESET OTP BOX -->
+                <div id="reset-otp-box" class="hidden p-4 bg-indigo-50/80 border border-indigo-200 rounded-2xl space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-indigo-900">Verify Reset OTP & Set New Password</span>
+                        <button type="button" onclick="closeResetOtpBox()" class="text-gray-400 hover:text-gray-600 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <p class="text-[11px] text-indigo-800">Email par aaya OTP code, aur naya password daalein.</p>
+                    <div>
+                        <label class="text-[10px] font-bold text-gray-600 uppercase">Email Address</label>
+                        <input type="email" id="reset-email" class="w-full mt-1 px-3 py-2 rounded-lg bg-white border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-600 uppercase">OTP Code</label>
+                            <input type="text" id="reset-otp-code" maxlength="8" placeholder="6-8 digit OTP" class="w-full mt-1 px-3 py-2 rounded-lg bg-white border border-gray-200 text-xs font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-600 uppercase">New Password</label>
+                            <input type="password" id="reset-new-password" placeholder="Min 6 chars" class="w-full mt-1 px-3 py-2 rounded-lg bg-white border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="verifyResetOtpAndUpdatePassword()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs shadow transition">
+                            Verify OTP & Update Password
+                        </button>
+                        <button type="button" onclick="sendPasswordResetOtp(true)" class="px-3 py-2.5 bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold rounded-xl text-xs transition">
+                            Resend
+                        </button>
+                    </div>
+                </div>
             </form>
 
             <form id="signup-form" onsubmit="handleAuth(event, 'signup')" class="space-y-4 hidden">
@@ -56,8 +92,29 @@
                     <label class="text-xs font-semibold text-gray-600">Password</label>
                     <input type="password" id="signup-password" required class="w-full mt-1 px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="••••••••">
                 </div>
-                <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm shadow-md transition">Create Account</button>
+                <button type="submit" id="signup-submit-btn" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm shadow-md transition">Send OTP & Create Account</button>
                 <div id="signup-status-msg" class="text-xs text-center text-rose-600 font-medium hidden"></div>
+
+                <!-- SIGN UP EMAIL OTP VERIFICATION BOX -->
+                <div id="signup-otp-box" class="hidden p-4 bg-emerald-50/80 border border-emerald-200 rounded-2xl space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-emerald-900">Enter Email OTP to Activate Account</span>
+                        <button type="button" onclick="closeSignupOtpBox()" class="text-gray-400 hover:text-gray-600 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <p id="signup-otp-hint" class="text-[11px] text-emerald-800">Aapke email par OTP bheja gaya hai. Yahan daal kar account verify karein.</p>
+                    <div>
+                        <label class="text-[10px] font-bold text-gray-600 uppercase">Email OTP Code</label>
+                        <input type="text" id="signup-otp-code" maxlength="8" placeholder="Enter OTP from email" class="w-full mt-1 px-3 py-2.5 rounded-lg bg-white border border-gray-200 text-xs font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="verifySignupOtp()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl text-xs shadow transition">
+                            Verify OTP & Activate ID
+                        </button>
+                        <button type="button" onclick="resendSignupOtp()" class="px-3 py-2.5 bg-white hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold rounded-xl text-xs transition">
+                            Resend OTP
+                        </button>
+                    </div>
+                </div>
             </form>
 
             <!-- QUICK DEMO SECTION -->
@@ -483,7 +540,7 @@
         // ==========================================
         // EDIT THESE TWO VALUES DIRECTLY IN THE CODE
         // ==========================================
-        const SUPABASE_URL = 'https://zospymdafynwcuenoivi.supabase.co';
+        const SUPABASE_URL = 'https://https://zospymdafynwcuenoivi.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_D1ESYV4qcubkdohRHoDwiQ_hFh6-yUz';
 
         const isConfigured = !SUPABASE_URL.includes('YOUR_PROJECT_REF') && !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
@@ -565,6 +622,146 @@
             }
         };
 
+        let pendingSignupEmail = '';
+
+        window.closeSignupOtpBox = function() {
+            document.getElementById('signup-otp-box')?.classList.add('hidden');
+        };
+
+        window.closeResetOtpBox = function() {
+            document.getElementById('reset-otp-box')?.classList.add('hidden');
+        };
+
+        window.verifySignupOtp = async function() {
+            if (!isConfigured || !supabase) {
+                setAuthMsg('Please set SUPABASE_URL and SUPABASE_ANON_KEY in the code first.');
+                return;
+            }
+            const email = (pendingSignupEmail || document.getElementById('signup-email')?.value || '').trim().toLowerCase();
+            const token = (document.getElementById('signup-otp-code')?.value || '').trim();
+            if (!email) {
+                setAuthMsg('Please enter your email address.');
+                return;
+            }
+            if (!token) {
+                setAuthMsg('Please enter the OTP code received in your email.');
+                return;
+            }
+            try {
+                const { data, error } = await supabase.auth.verifyOtp({
+                    email,
+                    token,
+                    type: 'signup'
+                });
+                if (error) throw error;
+                setAuthMsg('OTP verified! Account activated.', false);
+                if (data?.session?.user) {
+                    currentUser = data.session.user;
+                    await loadUserDataFromSupabase();
+                    showDashboard();
+                } else {
+                    setAuthMsg('Email verified! Ab aap Sign In kar sakte hain.', false);
+                    switchAuthTab('login');
+                    const loginEmailEl = document.getElementById('login-email');
+                    if (loginEmailEl) loginEmailEl.value = email;
+                }
+            } catch (err) {
+                setAuthMsg(err.message || 'OTP verification failed.');
+            }
+        };
+
+        window.resendSignupOtp = async function() {
+            if (!isConfigured || !supabase) {
+                setAuthMsg('Please set SUPABASE_URL and SUPABASE_ANON_KEY in the code first.');
+                return;
+            }
+            const email = (pendingSignupEmail || document.getElementById('signup-email')?.value || '').trim().toLowerCase();
+            if (!email) {
+                setAuthMsg('Please enter your email address first.');
+                return;
+            }
+            try {
+                const { error } = await supabase.auth.resend({
+                    type: 'signup',
+                    email
+                });
+                if (error) throw error;
+                setAuthMsg(`Naya OTP ${email} par bhej diya gaya hai.`, false);
+            } catch (err) {
+                setAuthMsg(err.message || 'Could not resend OTP.');
+            }
+        };
+
+        window.sendPasswordResetOtp = async function(isResend = false) {
+            if (!isConfigured || !supabase) {
+                setAuthMsg('Please set SUPABASE_URL and SUPABASE_ANON_KEY in the code first.');
+                return;
+            }
+            const resetBox = document.getElementById('reset-otp-box');
+            const resetEmailInput = document.getElementById('reset-email');
+            const loginEmailInput = document.getElementById('login-email');
+            const email = ((resetBox && !resetBox.classList.contains('hidden') ? resetEmailInput?.value : '') || loginEmailInput?.value || '').trim().toLowerCase();
+
+            if (!email) {
+                resetBox?.classList.remove('hidden');
+                resetEmailInput?.focus();
+                setAuthMsg('Password reset OTP bhejne ke liye apna Email Address daalein.');
+                return;
+            }
+            try {
+                const { error } = await supabase.auth.resetPasswordForEmail(email);
+                if (error) throw error;
+                resetBox?.classList.remove('hidden');
+                if (resetEmailInput) resetEmailInput.value = email;
+                setAuthMsg(`${isResend ? 'Naya reset ' : 'Password reset '}OTP ${email} par bhej diya gaya hai.`, false);
+            } catch (err) {
+                setAuthMsg(err.message || 'Failed to send reset OTP.');
+            }
+        };
+
+        window.verifyResetOtpAndUpdatePassword = async function() {
+            if (!isConfigured || !supabase) {
+                setAuthMsg('Please set SUPABASE_URL and SUPABASE_ANON_KEY in the code first.');
+                return;
+            }
+            const email = (document.getElementById('reset-email')?.value || document.getElementById('login-email')?.value || '').trim().toLowerCase();
+            const token = (document.getElementById('reset-otp-code')?.value || '').trim();
+            const newPassword = document.getElementById('reset-new-password')?.value || '';
+
+            if (!email) {
+                setAuthMsg('Please enter your email address.');
+                return;
+            }
+            if (!token) {
+                setAuthMsg('Please enter the reset OTP code from your email.');
+                return;
+            }
+            if (newPassword.length < 6) {
+                setAuthMsg('New password kam se kam 6 characters ka hona chahiye.');
+                return;
+            }
+            try {
+                const { error: otpError } = await supabase.auth.verifyOtp({
+                    email,
+                    token,
+                    type: 'recovery'
+                });
+                if (otpError) throw otpError;
+
+                const { error: updError } = await supabase.auth.updateUser({
+                    password: newPassword
+                });
+                if (updError) throw updError;
+
+                document.getElementById('reset-otp-box')?.classList.add('hidden');
+                document.getElementById('reset-otp-code').value = '';
+                document.getElementById('reset-new-password').value = '';
+                setAuthMsg('Password successfully update ho gaya! Ab aap naye password se login kar sakte hain ya dashboard khul raha hai.', false);
+            } catch (err) {
+                setAuthMsg(err.message || 'Password reset failed.');
+            }
+        };
+
         window.handleAuth = async function(e, type) {
             e.preventDefault();
             if (!isConfigured || !supabase) {
@@ -576,14 +773,22 @@
                     const name = document.getElementById('signup-name').value.trim();
                     const email = document.getElementById('signup-email').value.trim().toLowerCase();
                     const password = document.getElementById('signup-password').value;
+                    pendingSignupEmail = email;
                     const { data, error } = await supabase.auth.signUp({
                         email,
                         password,
                         options: { data: { full_name: name } }
                     });
                     if (error) throw error;
-                    if (!data.session) {
-                        setAuthMsg('Account created! Please check your email to confirm, then sign in.', false);
+                    if (data?.session?.user) {
+                        currentUser = data.session.user;
+                        await loadUserDataFromSupabase();
+                        showDashboard();
+                    } else {
+                        document.getElementById('signup-otp-box')?.classList.remove('hidden');
+                        const hintEl = document.getElementById('signup-otp-hint');
+                        if (hintEl) hintEl.textContent = `${email} par OTP bheja gaya hai. Niche OTP daal kar ID activate karein.`;
+                        setAuthMsg(`OTP sent to ${email}. Niche OTP daal kar ID create/activate karein.`, false);
                     }
                 } else {
                     const email = document.getElementById('login-email').value.trim().toLowerCase();
