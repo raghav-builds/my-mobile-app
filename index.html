@@ -73,6 +73,7 @@
                     <input type="password" id="signup-password" required class="w-full mt-1 px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="••••••••">
                 </div>
                 <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm shadow-md transition">Create Account</button>
+                <div id="signup-status-msg" class="text-xs text-center text-rose-600 font-medium hidden"></div>
             </form>
         </div>
     </div>
@@ -484,8 +485,8 @@
         import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
         // Replace with your Supabase Project URL and Publishable/Anon Key, or set them via the UI button below
-        const DEFAULT_SUPABASE_URL = 'https://zospymdafynwcuenoivi.supabase.co';
-        const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_D1ESYV4qcubkdohRHoDwiQ_hFh6-yUz';
+        const DEFAULT_SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
+        const DEFAULT_SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
 
         function getSupabaseCredentials() {
             const savedUrl = (localStorage.getItem('fm_supabase_url') || '').trim();
@@ -527,7 +528,7 @@
             SUPABASE_ANON_KEY = key;
             isConfigured = true;
             supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-            document.getElementById('auth-status-msg')?.classList.add('hidden');
+            document.getElementById('auth-status-msg')?.classList.add('hidden'); document.getElementById('signup-status-msg')?.classList.add('hidden');
             document.getElementById('supabase-config-box')?.classList.add('hidden');
             setAuthMsg('Supabase connected! You can now Sign In or Sign Up.', false);
             await initAuthListener();
@@ -539,11 +540,13 @@
         let incExpChart = null;
 
         function setAuthMsg(msg, isError = true) {
-            const el = document.getElementById('auth-status-msg');
-            if (!el) return;
-            el.textContent = msg;
-            el.className = `text-xs text-center font-medium ${isError ? 'text-rose-600' : 'text-emerald-600'}`;
-            el.classList.remove('hidden');
+            ['auth-status-msg', 'signup-status-msg'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.textContent = msg;
+                el.className = `text-xs text-center font-medium ${isError ? 'text-rose-600' : 'text-emerald-600'}`;
+                el.classList.remove('hidden');
+            });
         }
 
         function setSyncStatus(text, ok = true) {
@@ -554,7 +557,7 @@
         }
 
         window.switchAuthTab = function(tab) {
-            document.getElementById('auth-status-msg')?.classList.add('hidden');
+            document.getElementById('auth-status-msg')?.classList.add('hidden'); document.getElementById('signup-status-msg')?.classList.add('hidden');
             if (tab === 'login') {
                 document.getElementById('login-form').classList.remove('hidden');
                 document.getElementById('signup-form').classList.add('hidden');
