@@ -48,21 +48,21 @@
                 
                 <div id="auth-status-msg" class="text-xs text-center text-rose-600 font-medium hidden"></div>
 
-                <!-- DIRECT DATABASE PASSWORD RESET BOX (NO EMAIL / NO OTP) -->
+                <!-- SECURE DIRECT DATABASE PASSWORD RESET BOX (LOGIN ID + SECURITY PIN) -->
                 <div id="direct-reset-box" class="hidden p-4 bg-indigo-50/80 border border-indigo-200 rounded-2xl space-y-3">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold text-indigo-900">Reset Password in Database</span>
+                        <span class="text-xs font-bold text-indigo-900">Reset Password with Security PIN</span>
                         <button type="button" onclick="closeDirectResetBox()" class="text-gray-400 hover:text-gray-600 text-xs"><i class="fa-solid fa-xmark"></i></button>
                     </div>
-                    <p class="text-[11px] text-indigo-800">Apni Login ID, purana/current password (ya security/account match), aur naya password daal kar database mein update karein.</p>
+                    <p class="text-[11px] text-indigo-800">Koi aur password na badal sake, isliye Login ID ke saath apna Security PIN daal kar naya password set karein.</p>
                     <div>
                         <label class="text-[10px] font-bold text-gray-600 uppercase">Login ID / Email</label>
                         <input type="text" id="reset-login-id" placeholder="Your Login ID or Email" class="w-full mt-1 px-3 py-2 rounded-lg bg-white border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="text-[10px] font-bold text-gray-600 uppercase">Current Password</label>
-                            <input type="password" id="reset-old-password" placeholder="Current password" class="w-full mt-1 px-3 py-2 rounded-lg bg-white border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <label class="text-[10px] font-bold text-gray-600 uppercase">Security PIN</label>
+                            <input type="password" id="reset-security-pin" inputmode="numeric" placeholder="Your Security PIN" class="w-full mt-1 px-3 py-2 rounded-lg bg-white border border-gray-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
                         </div>
                         <div>
                             <label class="text-[10px] font-bold text-gray-600 uppercase">New Password</label>
@@ -70,7 +70,7 @@
                         </div>
                     </div>
                     <button type="button" onclick="resetPasswordDirectInDb()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs shadow transition">
-                        Update Password Now
+                        Verify PIN & Update Password
                     </button>
                 </div>
             </form>
@@ -85,10 +85,17 @@
                     <label class="text-xs font-semibold text-gray-600">Login ID / Email</label>
                     <input type="text" id="signup-id" required class="w-full mt-1 px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="e.g., rahul123 or you@example.com">
                 </div>
-                <div>
-                    <label class="text-xs font-semibold text-gray-600">Password</label>
-                    <input type="password" id="signup-password" required class="w-full mt-1 px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Create password">
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-xs font-semibold text-gray-600">Password</label>
+                        <input type="password" id="signup-password" required class="w-full mt-1 px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="Create password">
+                    </div>
+                    <div>
+                        <label class="text-xs font-semibold text-gray-600">Security PIN (Reset Key)</label>
+                        <input type="password" id="signup-pin" required minlength="4" maxlength="8" inputmode="numeric" class="w-full mt-1 px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="4-8 digit PIN">
+                    </div>
                 </div>
+                <p class="text-[10px] text-gray-400">Security PIN yaad rakhein — password bhoolne par reset ke liye kaam aayega.</p>
                 <button type="submit" id="signup-submit-btn" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-sm shadow-md transition">Create Account</button>
                 <div id="signup-status-msg" class="text-xs text-center text-rose-600 font-medium hidden"></div>
             </form>
@@ -616,22 +623,22 @@
             document.getElementById('direct-reset-box')?.classList.add('hidden');
         };
 
-        // Direct Password Reset in Database (fm_users table)
+        // Secure Direct Password Reset in Database (fm_users table) using Login ID + Security PIN
         window.resetPasswordDirectInDb = async function() {
             if (!isConfigured || !supabase) {
                 setAuthMsg('Please configure SUPABASE_URL and SUPABASE_ANON_KEY first.');
                 return;
             }
             const loginId = (document.getElementById('reset-login-id')?.value || document.getElementById('login-id')?.value || '').trim().toLowerCase();
-            const currentPass = document.getElementById('reset-old-password')?.value || '';
+            const securityPin = (document.getElementById('reset-security-pin')?.value || '').trim();
             const newPass = document.getElementById('reset-new-password')?.value || '';
 
             if (!loginId) {
                 setAuthMsg('Please enter your Login ID / Email.');
                 return;
             }
-            if (!currentPass) {
-                setAuthMsg('Please enter your current password to verify account.');
+            if (!securityPin) {
+                setAuthMsg('Please enter your Security PIN to verify ownership.');
                 return;
             }
             if (newPass.length < 4) {
@@ -642,7 +649,7 @@
             try {
                 const { data: userRow, error: fetchErr } = await supabase
                     .from('fm_users')
-                    .select('id, login_id, password, full_name')
+                    .select('id, login_id, security_pin, full_name')
                     .eq('login_id', loginId)
                     .maybeSingle();
 
@@ -651,8 +658,8 @@
                     setAuthMsg('No account found with this Login ID.');
                     return;
                 }
-                if (String(userRow.password) !== String(currentPass)) {
-                    setAuthMsg('Current password does not match.');
+                if (!userRow.security_pin || String(userRow.security_pin).trim() !== securityPin) {
+                    setAuthMsg('Invalid Security PIN for this Login ID.');
                     return;
                 }
 
@@ -663,12 +670,12 @@
 
                 if (updErr) throw updErr;
 
-                document.getElementById('reset-old-password').value = '';
+                if (document.getElementById('reset-security-pin')) document.getElementById('reset-security-pin').value = '';
                 document.getElementById('reset-new-password').value = '';
                 document.getElementById('login-id').value = loginId;
                 document.getElementById('login-password').value = newPass;
                 closeDirectResetBox();
-                setAuthMsg('Password updated in database! You can now sign in with your new password.', false);
+                setAuthMsg('Security PIN verified & new password saved in database!', false);
             } catch (err) {
                 setAuthMsg(err.message || 'Could not reset password in database.');
             }
@@ -687,9 +694,14 @@
                     const name = document.getElementById('signup-name').value.trim();
                     const loginId = document.getElementById('signup-id').value.trim().toLowerCase();
                     const password = document.getElementById('signup-password').value;
+                    const securityPin = (document.getElementById('signup-pin')?.value || '').trim();
 
-                    if (!loginId || !password) {
-                        setAuthMsg('Login ID and Password are required.');
+                    if (!loginId || !password || !securityPin) {
+                        setAuthMsg('Login ID, Password, and Security PIN are required.');
+                        return;
+                    }
+                    if (securityPin.length < 4) {
+                        setAuthMsg('Security PIN must be at least 4 characters/digits.');
                         return;
                     }
 
@@ -712,6 +724,7 @@
                             id: newUserId,
                             login_id: loginId,
                             password: password,
+                            security_pin: securityPin,
                             full_name: name || loginId
                         })
                         .select('id, login_id, full_name')
